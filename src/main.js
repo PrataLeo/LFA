@@ -97,8 +97,6 @@ function main()
         else
         {
             console.log("Final state:", jogo_da_vida.cellStates);
-
-            return;
         }
 
         requestAnimationFrame(loop);
