@@ -1,0 +1,31 @@
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Automato Celular</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+    </style>
+    <script src="./src/main.js" type="module"></script>
+  </head>
+  
+  
+
+  <body>
+    <div id="ui-controls">
+      <select id="preset-select">
+        <option value="" disabled selected>Escolha um padrão...</option>
+        <option value="random">Random</option>
+        <option value="blinker">Blinker</option>
+        <option value="glider">Glider</option>
+        <option value="lwss">LWSS</option>
+      </select>
+    </div>
+    
+    <canvas id="gl-canvas" style="display: block; width: 100vw; height: 100vh"></canvas>
+  </body>
+</html>

@@ -1,47 +1,56 @@
-const codigoVertexGLSL = `
-    attribute vec2 a_position;
-    attribute float a_state;
-
-    varying float u_state;
-
-    void main() 
-    {
-        u_state = a_state;
-        gl_Position = vec4(a_position, 0.0, 1.0); 
-    }
-`;
-
-const codigoFragmentGLSL = `
-    precision mediump float;
-
-    varying float u_state;
-
-    void main() 
-    {
-        gl_FragColor = vec4(vec3(u_state), 1.0);
-    }
-`;
+import { codigoVertexGLSL, codigoFragmentGLSL } from "./shaders.js";
+import { randomizerLehmer } from "./presets.js";
 
 export default class AutomatoCelular
 {
-    constructor(gl, n, width, height)
+    constructor(gl, n)
     {
         this.gl = gl;
-        this.n = n;
-        this.totalCells = n * n;
-
-        this.cellWidth = 0.9 / n;
-        this.cellHeight = 0.9 / n * (width / height);
 
         this.program = this._createProgram(codigoVertexGLSL, codigoFragmentGLSL);
         this.gl.useProgram(this.program);
 
-        this._createElements();
+        this.stateBuffer = gl.createBuffer();
+        this.posBuffer = gl.createBuffer();
+        this.indexBuffer = gl.createBuffer();
+
+        this.resize(n);
+    }
+
+    resize(newN)
+    {
+        this.n = newN;
+        this.totalCells = newN * newN;
+
+        this.cellWidth = 0.9 / newN;
+        this.cellHeight = 0.9 / newN * (this.gl.canvas.width / this.gl.canvas.height);
 
         this.cellStates = new Float32Array(this.totalCells);
-        this.vertexStates = new Float32Array(this.totalCells * 4);
+        this.cellStates.fill(0.0);
 
-        this.stateBuffer = gl.createBuffer();
+        this.neighborsCounts = new Uint8Array(this.totalCells);
+        this.neighborsCounts.fill(0);
+
+        this.vertexStates = new Float32Array(this.totalCells * 4);  
+        
+        this._createElements();
+    }
+
+    loadPreset(pattern)
+    {
+        const n = this.n;
+        this.cellStates.fill(0.0);
+        this.neighborsCounts.fill(0);
+
+        const center = Math.floor(n / 2);
+
+        for (const [rowOffset, colOffset] of pattern)
+        {
+            const row = ((center + rowOffset) % n + n) % n;
+            const col = ((center + colOffset) % n + n) % n;
+
+            this._setCellState(row, col, 1.0);
+        }
     }
 
     _createElements()
@@ -82,46 +91,29 @@ export default class AutomatoCelular
                 indices[i_offset + 5] = vertex_offset + 3;
             }
 
-        const posBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
 
         const posLoc = gl.getAttribLocation(this.program, "a_position");
         gl.enableVertexAttribArray(posLoc);
         gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
-        const indexBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     }
 
     randomize({seed = 0, limiar = 0.6} = {})
-    {
-        function randomizerLehmer(seed)
-        {
-            let  c1 = 7 ** 5;
-            let c2 = 0;
-            let c3 = (2 ** 31) - 1;
-
-            if(seed == 0.0)
-            {
-                const buffer = new Uint32Array(1);
-                window.crypto.getRandomValues(buffer);
-                seed = (buffer[0] % (c3 - 1)) + 1;
-            }
-
-            let result = (c1 * seed + c2) % c3;
-
-            return {
-                seed: result, 
-                value: result / c3
-            };
-        }
-        
+    {        
         for (let i = 0; i < this.totalCells; i++)
         {
             let randomized = randomizerLehmer(seed);
-            this.cellStates[i] = randomized.value >= limiar ? 1.0 : 0.0;
+
+            const newState = (randomized.value >= limiar) ? 1.0 : 0.0;
+            const row = Math.floor(i / this.n);
+            const col = i % this.n;
+
+            this._setCellState(row, col, newState);
+
             seed = randomized.seed;
         }
     }
@@ -150,46 +142,57 @@ export default class AutomatoCelular
         gl.drawElements(gl.TRIANGLES, this.totalCells * 6, gl.UNSIGNED_INT, 0);
     }
 
+    _setCellState(row, col, newState)
+    {
+        const n = this.n;
+        const i = row * n + col;
+
+        if (this.cellStates[i] === newState)
+            return;
+
+        this.cellStates[i] = newState;
+
+        const delta = (newState === 1.0) ? 1 : -1;
+
+        const rPrev = (row - 1 + n) % n;
+        const rNext = (row + 1) % n;
+        const cPrev = (col - 1 + n) % n;
+        const cNext = (col + 1) % n;
+
+        this.neighborsCounts[rPrev * n + cPrev] += delta;
+        this.neighborsCounts[rPrev * n + col] += delta;
+        this.neighborsCounts[rPrev * n + cNext] += delta;
+        this.neighborsCounts[row * n + cPrev] += delta;
+        this.neighborsCounts[row * n + cNext] += delta;
+        this.neighborsCounts[rNext * n + cPrev] += delta;
+        this.neighborsCounts[rNext * n + col] += delta;
+        this.neighborsCounts[rNext * n + cNext] += delta;
+    }
+
     updateState()
     {
-        let newCellStates = new Float32Array(this.totalCells);
+        const n = this.n;
+        const changes = [];
 
-        for (let row = 0; row < this.n; row++)
+        for (let i = 0; i < this.totalCells; i++)
         {
-            for (let col = 0; col < this.n; col++)
-            {
-                let i = row * this.n + col;
+            const count = this.neighborsCounts[i];
+            const isAlive = this.cellStates[i] === 1.0;
 
-                let aliveNeighbors = 0;
-
-                const rPrev = (row - 1 + this.n) % this.n;
-                const rNext = (row + 1) % this.n;
-                const cPrev = (col - 1 + this.n) % this.n;
-                const cNext = (col + 1) % this.n;
-
-                aliveNeighbors = this.cellStates[rPrev * this.n + cPrev] +
-                                 this.cellStates[rPrev * this.n + col] +
-                                 this.cellStates[rPrev * this.n + cNext] +
-                                 this.cellStates[row * this.n + cPrev] +
-                                 this.cellStates[row * this.n + cNext] +
-                                 this.cellStates[rNext * this.n + cPrev] +
-                                 this.cellStates[rNext * this.n + col] +
-                                 this.cellStates[rNext * this.n + cNext];
-
-                if (this.cellStates[i] === 1.0)
-                    if (aliveNeighbors < 2 || aliveNeighbors > 3)
-                        newCellStates[i] = 0.0;
-                    else
-                        newCellStates[i] = 1.0;
-                else
-                    if (aliveNeighbors === 3)
-                        newCellStates[i] = 1.0;
-                    else
-                        newCellStates[i] = 0.0;
-            }
+            if (isAlive && (count < 2 || count > 3))
+                changes.push(i);
+            else if (!isAlive && count === 3)
+                changes.push(i);
         }
 
-        this.cellStates = newCellStates;
+        for (const index of changes)
+        {
+            const row = Math.floor(index / n);
+            const col = index % n;
+            const newState = (this.cellStates[index] === 1.0) ? 0.0 : 1.0
+
+            this._setCellState(row, col, newState);
+        }
     }
 
     _createProgram(vertCode, fragCode)

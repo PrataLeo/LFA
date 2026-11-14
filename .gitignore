@@ -1,0 +1,12 @@
+# Configurações locais de editores (VS Code, JetBrains, etc.)
+.vscode/
+.idea/
+
+# Arquivos ocultos gerados pelo sistema operacional
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Arquivos temporários e logs
+*.log
+*.tmp
