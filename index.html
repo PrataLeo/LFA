@@ -1,31 +1,35 @@
-<html lang="en">
+<!DOCTYPE html>
+<html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <title>Automato Celular</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-        overflow: hidden;
-      }
-    </style>
-    <script src="./src/main.js" type="module"></script>
+    <link rel="stylesheet" href="./styles/style.css" />
   </head>
-  
-  
 
   <body>
     <div id="ui-controls">
+      <button id="btn-play">Iniciar</button>
+      <button id="btn-step">Passo</button>
       <select id="preset-select">
-        <option value="" disabled selected>Escolha um padrão...</option>
-        <option value="random">Random</option>
-        <option value="blinker">Blinker</option>
         <option value="glider">Glider</option>
+        <option value="blinker">Blinker</option>
         <option value="lwss">LWSS</option>
+        <option value="random">Random</option>
       </select>
+      <label>N: <input id="input-n" type="number" min="5" max="200" value="50" /></label>
+      <label class="seed-label">
+        <input id="check-seed" type="checkbox" /> Seed:
+        <input id="input-seed" type="number" value="42" disabled />
+      </label>
+      <button id="btn-reset">Limpar</button>
     </div>
-    
-    <canvas id="gl-canvas" style="display: block; width: 100vw; height: 100vh"></canvas>
+
+    <canvas id="gl-canvas"></canvas>
+
+    <script src="./src/shaders.js"></script>
+    <script src="./src/presets.js"></script>
+    <script src="./src/AutomatoCelular.js"></script>
+    <script src="./src/interface.js"></script>
+    <script src="./src/main.js"></script>
   </body>
 </html>

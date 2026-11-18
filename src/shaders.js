@@ -1,4 +1,4 @@
-export const codigoVertexGLSL = `
+var codigoVertexGLSL = `
     attribute vec2 a_position;
     attribute float a_state;
 
@@ -11,7 +11,7 @@ export const codigoVertexGLSL = `
     }
 `;
 
-export const codigoFragmentGLSL = `
+var codigoFragmentGLSL = `
     precision mediump float;
 
     varying float u_state;

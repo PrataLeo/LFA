@@ -1,7 +1,4 @@
-import { codigoVertexGLSL, codigoFragmentGLSL } from "./shaders.js";
-import { randomizerLehmer } from "./presets.js";
-
-export default class AutomatoCelular
+class AutomatoCelular
 {
     constructor(gl, n)
     {
